@@ -96,6 +96,8 @@ pub struct Settings {
     pub show_activity_bar: bool,
     #[serde(default)]
     pub compact_mode: bool,
+    #[serde(default)]
+    pub confirm_before_quit: bool,
     pub right_views: Vec<String>,
     #[serde(default)]
     pub left_views: Vec<String>,
@@ -175,6 +177,7 @@ impl Default for Settings {
             editor_line_height: default_line_height(),
             show_activity_bar: true,
             compact_mode: false,
+            confirm_before_quit: false,
             right_views: Vec::new(),
             left_views: Vec::new(),
             glass: false,
@@ -480,7 +483,9 @@ impl UpdateResume {
         let raw = std::fs::read_to_string(&path).ok()?;
         let _ = std::fs::remove_file(&path);
         let parsed: Self = serde_json::from_str(raw.trim_start_matches('\u{feff}')).ok()?;
-        if parsed.created_ms == 0 || now_ms.saturating_sub(parsed.created_ms) > UPDATE_RESUME_MAX_AGE_MS {
+        if parsed.created_ms == 0
+            || now_ms.saturating_sub(parsed.created_ms) > UPDATE_RESUME_MAX_AGE_MS
+        {
             return None;
         }
         Some(parsed)
@@ -2689,13 +2694,15 @@ impl Workbench {
             }))
             .into_any_element();
         let scene_desc: SharedString = if s.background().is_some() {
-            tr("Your background image shows instead. Remove it to see the built-in wallpaper.").into()
+            tr("Your background image shows instead. Remove it to see the built-in wallpaper.")
+                .into()
         } else {
             tr("Halftone screentone wallpaper that adapts to light and dark themes.").into()
         };
         let mut out = vec![
             SettingEntry::inline("Display & language", "Sidebar on the right", tr("Place the primary sidebar on the right side of the window.").into(), "sidebar right position", settings_toggle("sr", "Sidebar on the right", s.sidebar_right, cx, |w| w.settings.sidebar_right = !w.settings.sidebar_right)),
             SettingEntry::inline("Display & language", "Show status bar", tr("Show the bottom status bar.").into(), "status bar bottom visibility", settings_toggle("sb", "Show status bar", s.show_status_bar, cx, |w| w.settings.show_status_bar = !w.settings.show_status_bar)),
+            SettingEntry::inline("Display & language", "Confirm before quitting", tr("Ask for confirmation before quitting the application.").into(), "confirm quit exit cmd+q", settings_toggle("cbq", "Confirm before quitting", s.confirm_before_quit, cx, |w| w.settings.confirm_before_quit = !w.settings.confirm_before_quit)),
             SettingEntry::inline("Display & language", "Show breadcrumbs", tr("Show the file path breadcrumbs above the editor.").into(), "breadcrumbs path editor header", settings_toggle("bc", "Show breadcrumbs", s.show_breadcrumbs, cx, |w| w.settings.show_breadcrumbs = !w.settings.show_breadcrumbs)),
             SettingEntry::inline("Display & language", "Show tab close button", tr("Show the close button on inactive tabs.").into(), "tab close button", settings_toggle("tcb", "Show tab close button", s.show_tab_close_button, cx, |w| w.settings.show_tab_close_button = !w.settings.show_tab_close_button)),
             SettingEntry::inline("Display & language", "Show activity bar", tr("Show the side activity bar.").into(), "activity bar side visibility", settings_toggle("ab", "Show activity bar", s.show_activity_bar, cx, |w| w.settings.show_activity_bar = !w.settings.show_activity_bar)),
@@ -3822,7 +3829,9 @@ mod tests {
 
         // Stale snapshot (>10 min) is rejected.
         std::fs::write(&path, serde_json::to_string_pretty(&snap).unwrap()).unwrap();
-        assert!(super::UpdateResume::take_in(&dir, now + super::UPDATE_RESUME_MAX_AGE_MS + 1).is_none());
+        assert!(
+            super::UpdateResume::take_in(&dir, now + super::UPDATE_RESUME_MAX_AGE_MS + 1).is_none()
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

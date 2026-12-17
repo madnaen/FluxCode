@@ -3471,7 +3471,25 @@ impl Workbench {
     }
 
     fn on_quit(&mut self, _: &Quit, window: &mut Window, cx: &mut Context<Self>) {
-        self.handle_close_request(window, cx);
+        if !self.settings.confirm_before_quit {
+            self.handle_close_request(window, cx);
+            return;
+        }
+        let rx = window.prompt(
+            PromptLevel::Warning,
+            tr("Quit FluxCode?"),
+            Some(tr("Are you sure you want to quit?")),
+            &[PromptButton::ok(tr("Quit")), PromptButton::cancel(tr("Cancel"))],
+            cx,
+        );
+        cx.spawn_in(window, async move |this, cx| {
+            if matches!(rx.await, Ok(0)) {
+                let _ = this.update_in(cx, |this, w, cx| {
+                    this.handle_close_request(w, cx);
+                });
+            }
+        })
+        .detach();
     }
 
     pub(crate) fn set_sidebar_open(&mut self, open: bool, cx: &mut Context<Self>) {
